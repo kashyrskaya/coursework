@@ -7,6 +7,12 @@ START_DATE = date(2025, 1, 1)
 END_DATE = date(2025, 12, 31)
 NUM_USERS = 100
 
+
+def get_quarter_from_date(d):
+    """Возвращает номер квартала для заданной даты."""
+    return (d.month - 1) // 3 + 1
+
+
 def generate_data():
     delta = END_DATE - START_DATE
 
@@ -63,7 +69,7 @@ def generate_data():
             quotas.append([email, 'Main Job', 2025, quarter, '50.00'])
 
         # Расписания: Индексы 1-7 (Понедельник - Воскресенье), статусы Office/Remote
-        required_days = random.sample([1, 2, 3, 4, 5], 2) # 2 дня в офисе
+        required_days = random.sample([1, 2, 3, 4, 5], 2)  # 2 дня в офисе
         for day_num in range(1, 8):
             work_mode = 'Office' if day_num in required_days else 'Remote'
             schedules.append([email, 'Main Job', day_num, work_mode])
@@ -82,9 +88,12 @@ def generate_data():
                 absence_dates_set.add(date_str)
 
         # Вероятность посещения офиса
-        if i <= 30: prob = 0.8
-        elif i <= 70: prob = 0.5
-        else: prob = 0.2
+        if i <= 30:
+            prob = 0.8
+        elif i <= 70:
+            prob = 0.5
+        else:
+            prob = 0.2
 
         # Ежедневные чекины
         for i_day in range(delta.days + 1):
@@ -135,16 +144,56 @@ def generate_data():
         'quotas.csv': (['User_Email', 'Tracker_Name', 'Year_Number', 'Quarter_Number', 'Target_Percentage'], quotas),
         'tracker_schedules.csv': (['User_Email', 'Tracker_Name', 'Day_Of_Week', 'Default_Work_Mode'], schedules),
         'absence_logs.csv': (['User_Email', 'Tracker_Name', 'Absence_Date', 'Absence_Type'], absences),
-        'attendance_logs.csv': (['User_Email', 'Tracker_Name', 'Check_In_Timestamp', 'Check_Out_Timestamp', 'Location_Verification'], attendance),
+        'attendance_logs.csv': (
+        ['User_Email', 'Tracker_Name', 'Check_In_Timestamp', 'Check_Out_Timestamp', 'Location_Verification'],
+        attendance),
         'user_notes.csv': (['User_Email', 'Tracker_Name', 'Note_Date', 'Note_Text', 'Updated_At_Timestamp'], notes)
     }
 
+    # Файлы, которые нужно разделить по кварталам
+    files_to_split = {
+        'quotas.csv': 3,  # Индекс столбца с номером квартала
+        'absence_logs.csv': 2,  # Индекс столбца с датой
+        'attendance_logs.csv': 2,  # Индекс столбца с датой и временем
+        'user_notes.csv': 2  # Индекс столбца с датой
+    }
+
     for filename, (headers, data) in files.items():
-        with open(filename, 'w', newline='', encoding='utf-8') as f:
-            writer = csv.writer(f)
-            writer.writerow(headers)
-            writer.writerows(data)
-            print(f"Сгенерирован файл: {filename} (Строк: {len(data)})")
+        if filename in files_to_split:
+            for quarter_num in range(1, 5):
+                quarter_data = []
+                col_index = files_to_split[filename]
+
+                for row in data:
+                    current_quarter = -1
+                    if filename == 'quotas.csv':
+                        current_quarter = row[col_index]
+                    else:
+                        date_str = row[col_index].split(' ')[0]
+                        try:
+                            file_date = datetime.strptime(date_str, '%Y-%m-%d').date()
+                            current_quarter = get_quarter_from_date(file_date)
+                        except ValueError:
+                            print(f"Warning: Could not parse date '{date_str}' in {filename}. Skipping row.")
+                            continue
+
+                    if current_quarter == quarter_num:
+                        quarter_data.append(row)
+
+                base, ext = filename.rsplit('.', 1)
+                quarter_filename = f"{base}_q{quarter_num}.{ext}"
+                with open(quarter_filename, 'w', newline='', encoding='utf-8') as f:
+                    writer = csv.writer(f)
+                    writer.writerow(headers)
+                    writer.writerows(quarter_data)
+                    print(f"Сгенерирован файл: {quarter_filename} (Строк: {len(quarter_data)})")
+        else:
+            with open(filename, 'w', newline='', encoding='utf-8') as f:
+                writer = csv.writer(f)
+                writer.writerow(headers)
+                writer.writerows(data)
+                print(f"Сгенерирован файл: {filename} (Строк: {len(data)})")
+
 
 if __name__ == '__main__':
     generate_data()
