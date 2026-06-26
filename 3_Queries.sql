@@ -1,30 +1,44 @@
--- Подсчет суммарного риска по сотрудникам за 1-й квартал 2026 года
--- (OLTP)
-SELECT
+-- Запрос к операционной базе (OLTP)
+SELECT 
     u.Email,
     q.Tracker_Name,
-    SUM(CASE WHEN cd.Day_Type = 'Weekend' THEN -1.00 ELSE 0.00 END) as Total_Risk_Score
+    ROUND((
+        SELECT COUNT(*) FROM hybrid_tracker.Calendar_Days 
+        WHERE EXTRACT(YEAR FROM Calendar_Date) = 2025 AND EXTRACT(QUARTER FROM Calendar_Date) = 1
+        AND Day_Type NOT IN ('Weekend', 'Public_Holiday')
+    ) * (q.Target_Percentage / 100.0), 2) as Target_Days,
+    
+    COUNT(DISTINCT DATE(al.Check_In_Timestamp)) as Actual_Office_Days,
+    
+    ROUND((
+        SELECT COUNT(*) FROM hybrid_tracker.Calendar_Days 
+        WHERE EXTRACT(YEAR FROM Calendar_Date) = 2025 AND EXTRACT(QUARTER FROM Calendar_Date) = 1
+        AND Day_Type NOT IN ('Weekend', 'Public_Holiday')
+    ) * (q.Target_Percentage / 100.0) - COUNT(DISTINCT DATE(al.Check_In_Timestamp)), 2) as Run_Rate_Risk_Index
+
 FROM hybrid_tracker.Users u
 JOIN hybrid_tracker.Quotas q ON u.Email = q.User_Email
-JOIN hybrid_tracker.Attendance_Logs al ON u.Email = al.User_Email AND q.Tracker_Name = al.Tracker_Name
-JOIN hybrid_tracker.Calendar_Days cd ON DATE(al.Check_In_Timestamp) = cd.Calendar_Date
-WHERE EXTRACT(YEAR FROM cd.Calendar_Date) = 2025
-  AND EXTRACT(QUARTER FROM cd.Calendar_Date) = 1
-  AND q.Year_Number = 2025
-  AND q.Quarter_Number = 1
-GROUP BY u.Email, q.Tracker_Name;
+LEFT JOIN hybrid_tracker.Attendance_Logs al 
+    ON u.Email = al.User_Email 
+    AND q.Tracker_Name = al.Tracker_Name
+    AND EXTRACT(YEAR FROM al.Check_In_Timestamp) = 2025
+    AND EXTRACT(QUARTER FROM al.Check_In_Timestamp) = 1
+WHERE q.Year_Number = 2025 AND q.Quarter_Number = 1
+GROUP BY u.Email, q.Tracker_Name, q.Target_Percentage;
 
 --(OLAP)
-SELECT
+SELECT 
     du.User_Email,
     dt.Tracker_Name,
-    SUM(f.Daily_Risk_Score) as Total_Risk_Score
-FROM dwh.Fact_Daily_Attendance f
+    f.Total_Working_Days,
+    f.Actual_Office_Days,
+    f.Run_Rate_Risk_Index,
+    f.Quota_Met_Flag
+FROM dwh.Fact_Quarterly_Risk f
 JOIN dwh.Dim_Trackers dt ON f.Tracker_Key = dt.Tracker_Key
 JOIN dwh.Dim_Users du ON dt.User_Key = du.User_Key
-JOIN dwh.Dim_Date dd ON f.Date_Key = dd.Date_Key
-WHERE dd.Year_Number = 2025 AND dd.Quarter_Number = 1
-GROUP BY du.User_Email, dt.Tracker_Name;
+WHERE f.Year_Number = 2025 AND f.Quarter_Number = 1
+ORDER BY f.Run_Rate_Risk_Index DESC;
 
 -- динамика опозданий
 -- (OLTP)

@@ -1,3 +1,4 @@
+CREATE SCHEMA hybrid_tracker;
 
 CREATE TABLE Users (
     Email VARCHAR(150) PRIMARY KEY,

@@ -40,15 +40,17 @@ CREATE TABLE Fact_Daily_Attendance (
     CONSTRAINT uq_fact_daily_tracker UNIQUE (Date_Key, Tracker_Key)
 );
 
-CREATE TABLE Fact_Quarterly_Risk (
-    Quarter_Fact_Key SERIAL PRIMARY KEY,
-    Tracker_Key INT REFERENCES Dim_Trackers(Tracker_Key),
-    Year_Number INT NOT NULL,
-    Quarter_Number INT NOT NULL,
-    Total_Working_Days INT,
-    Actual_Office_Days INT,
-    Run_Rate_Risk_Index DECIMAL(5,2),
-    Quota_Met_Flag BOOLEAN
+CREATE TABLE dwh.fact_quarterly_risk (
+	quarter_fact_key serial4 NOT NULL,
+	tracker_key int4 NULL,
+	year_number int4 NOT NULL,
+	quarter_number int4 NOT NULL,
+	total_working_days int4 NULL,
+	actual_office_days int4 NULL,
+	run_rate_risk_index numeric(5, 2) NULL,
+	quota_met_flag bool NULL,
+	CONSTRAINT fact_quarterly_risk_pkey PRIMARY KEY (quarter_fact_key),
+	CONSTRAINT fact_quarterly_risk_tracker_key_fkey FOREIGN KEY (tracker_key) REFERENCES dwh.dim_trackers(tracker_key)
 );
 
 CREATE TABLE Bridge_Attendance_Tags (
